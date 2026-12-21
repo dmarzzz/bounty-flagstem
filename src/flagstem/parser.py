@@ -8,16 +8,19 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", type=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
+        if type is not None and not value:
+            raise OptionError("option --%s: type not allowed for flags" % (name,))
         self.name = name
         self.short = short
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.type = type
 
     @property
     def key(self):
@@ -74,6 +77,11 @@ class Parser:
         return {option.key: option.default for option in self.options}
 
     def store(self, values, option, value):
+        if option.type is not None:
+            try:
+                value = option.type(value)
+            except ValueError:
+                raise OptionError("option --%s: invalid value %r" % (option.name, value))
         values[option.key] = value
 
     def parse(self, argv):
