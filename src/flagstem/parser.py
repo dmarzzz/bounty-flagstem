@@ -1,3 +1,4 @@
+import os
 """Read command-line options: flags, options that take a value, and the arguments left over."""
 
 
@@ -8,7 +9,7 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", env=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
@@ -17,7 +18,10 @@ class Option:
         self.short = short
         self.value = value
         self.default = default if value else bool(default)
-        self.help = help
+        if env is not None and (not isinstance(env,str) or not env or any(c in env for c in "= 	
+")): raise OptionError("invalid environment variable name: %r"%(env,))
+ self.help = help
+ self.env = env
 
     @property
     def key(self):
@@ -71,7 +75,19 @@ class Parser:
 
     def defaults(self):
         """The value of every option before the command line is read."""
-        return {option.key: option.default for option in self.options}
+        env_map=os.environ if self.environ is None else self.environ; out={}
+ for o in self.options:
+ v=o.default
+ if o.env and o.env in env_map and env_map[o.env]!="":
+ raw=env_map[o.env]
+ if o.value: v=raw
+ else:
+ w=raw.strip().lower()
+ if w in ("1","true","yes","on"): v=True
+ elif w in ("0","false","no","off"): v=False
+ else: raise OptionError("environment variable %s: invalid value %r"%(o.env,raw))
+ out[o.key]=v
+ return out
 
     def store(self, values, option, value):
         values[option.key] = value
@@ -127,5 +143,5 @@ class Parser:
             width = max(len(option.spelling()) for option in self.options)
             lines += ["", "options:"]
             for option in self.options:
-                lines.append(("  %-*s  %s" % (width, option.spelling(), option.help)).rstrip())
+                lines.append(("  %-*s  %s" % (width, option.spelling(), ("%s [env: %s]"%(option.help,option.env)).strip() if option.env else option.help)).rstrip())
         return "\n".join(lines) + "\n"
