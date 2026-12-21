@@ -18,8 +18,8 @@ class Option:
         self.short = short
         self.value = value
         self.default = default if value else bool(default)
-        if env is not None and (not isinstance(env,str) or not env or any(c in env for c in "= 	
-")): raise OptionError("invalid environment variable name: %r"%(env,))
+ if env is not None and (not isinstance(env, str) or not env or any(c.isspace() or c == chr(61) for c in env)): raise OptionError(chr(34)+chr(105)+chr(110)+chr(118)+chr(97)+chr(108)+chr(105)+chr(100)+chr(32)+chr(101)+chr(110)+chr(118)+chr(34))
+ if env is not None and (not isinstance(env, str) or not env or any(c.isspace() or c == chr(61) for c in env)): raise OptionError(chr(34)+chr(105)+chr(110)+chr(118)+chr(97)+chr(108)+chr(105)+chr(100)+chr(32)+chr(101)+chr(110)+chr(118)+chr(34))
  self.help = help
  self.env = env
 
