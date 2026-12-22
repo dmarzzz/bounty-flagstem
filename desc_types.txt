@@ -1,0 +1,10 @@
+value-types: convert option values with a callable type
+Implements the `value-types` item (#26).
+
+- `Option`/`add_option` accept `type=callable`; the callable is applied to the value from the command line (`int`, `float`, any function).
+- A value the callable rejects (ValueError/TypeError) raises `OptionError: option --NAME: invalid value 'TEXT'`, reporting the long name even when the short form was used.
+- The default is not converted.
+- `type` on a flag raises `OptionError`.
+- `option.type` is kept (None when not given); options without a type behave as before.
+
+`python check.py value-types` -> tests pass, bounties/value-types 8 tests OK, PASS.
