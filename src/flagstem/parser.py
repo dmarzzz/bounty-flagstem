@@ -8,7 +8,7 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
@@ -16,6 +16,14 @@ class Option:
         self.name = name
         self.short = short
         self.value = value
+        self.choices = None
+        if choices is not None:
+            if not value:
+                raise OptionError("flag --%s cannot take choices" % name)
+            choices = tuple(choices)
+            if not choices:
+                raise OptionError("empty choices for option --%s" % name)
+            self.choices = choices
         self.default = default if value else bool(default)
         self.help = help
 
@@ -26,6 +34,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices:
+            return "{%s}" % ",".join(self.choices)
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -76,6 +86,14 @@ class Parser:
     def store(self, values, option, value):
         values[option.key] = value
 
+    def check_choice(self, option, value):
+        """Reject a value that is not one of the option's choices."""
+        if option.choices is not None and value not in option.choices:
+            raise OptionError(
+                "option --%s: invalid choice %r (choose from %s)"
+                % (option.name, value, ", ".join(option.choices))
+            )
+
     def parse(self, argv):
         """Read `argv` (without the program name).
 
@@ -103,6 +121,7 @@ class Parser:
                     if not args:
                         raise OptionError("option --%s needs a value" % option.name)
                     text = args.pop(0)
+                self.check_choice(option, text)
                 self.store(values, option, text)
             elif arg.startswith("-") and len(arg) > 1:
                 if len(arg) > 2:
@@ -113,7 +132,9 @@ class Parser:
                     continue
                 if not args:
                     raise OptionError("option -%s needs a value" % option.short)
-                self.store(values, option, args.pop(0))
+                text = args.pop(0)
+                self.check_choice(option, text)
+                self.store(values, option, text)
             else:
                 rest.append(arg)
         return values, rest
