@@ -8,11 +8,14 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", negatable=False):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
+        self.negatable = bool(negatable)
+        if self.negatable and value:
+            raise OptionError("option --%s takes a value and cannot be negatable" % name)
         self.name = name
         self.short = short
         self.value = value
@@ -30,7 +33,7 @@ class Option:
 
     def spelling(self):
         """The option as usage text shows it, for example `-o, --output OUTPUT`."""
-        text = "--" + self.name
+        text = ("--[no-]" if self.negatable else "--") + self.name
         if self.short:
             text = "-%s, %s" % (self.short, text)
         if self.value:
@@ -49,8 +52,14 @@ class Parser:
     def add_option(self, name, short=None, **settings):
         """Define an option and return it. The settings are those of `Option`."""
         option = Option(name, short, **settings)
+        new_keys = {option.key}
+        if option.negatable:
+            new_keys.add("no_" + option.key)
         for other in self.options:
-            if other.key == option.key:
+            other_keys = {other.key}
+            if other.negatable:
+                other_keys.add("no_" + other.key)
+            if new_keys & other_keys:
                 raise OptionError("duplicate option: --%s" % option.name)
             if option.short and other.short == option.short:
                 raise OptionError("duplicate option: -%s" % option.short)
@@ -93,6 +102,17 @@ class Parser:
                 break
             if arg.startswith("--"):
                 name, equals, text = arg[2:].partition("=")
+                neg_option = None
+                if name.startswith("no-"):
+                    for cand in self.options:
+                        if cand.negatable and cand.name == name[3:]:
+                            neg_option = cand
+                            break
+                if neg_option is not None:
+                    if equals:
+                        raise OptionError("option --%s takes no value" % name)
+                    self.store(values, neg_option, False)
+                    continue
                 option = self.find_long(name)
                 if not option.value:
                     if equals:
