@@ -4,6 +4,43 @@
 class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
+    def __init__(self, message, suggestion=None):
+        Exception.__init__(self, message)
+        self.suggestion = suggestion
+
+
+def _distance(a, b):
+    """How many single-character edits turn `a` into `b`."""
+    previous = list(range(len(b) + 1))
+    for i, char_a in enumerate(a, 1):
+        current = [i]
+        for j, char_b in enumerate(b, 1):
+            current.append(min(
+                previous[j] + 1,
+                current[j - 1] + 1,
+                previous[j - 1] + (char_a != char_b),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def closest(text, names):
+    """The name nearest to `text`, or None when nothing is near enough.
+
+    A name qualifies when its edit distance is smaller than its own length; the
+    first of equally near names wins.
+    """
+    best = None
+    best_distance = None
+    for name in names:
+        distance = _distance(text, name)
+        if distance >= len(name):
+            continue
+        if best_distance is None or distance < best_distance:
+            best = name
+            best_distance = distance
+    return best
+
 
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
@@ -61,7 +98,13 @@ class Parser:
         for option in self.options:
             if option.name == name:
                 return option
-        raise OptionError("unknown option: --%s" % name)
+        near = closest(name, [option.name for option in self.options])
+        if near is None:
+            raise OptionError("unknown option: --%s" % name)
+        raise OptionError(
+            "unknown option: --%s (did you mean --%s?)" % (name, near),
+            suggestion="--" + near,
+        )
 
     def find_short(self, letter):
         for option in self.options:

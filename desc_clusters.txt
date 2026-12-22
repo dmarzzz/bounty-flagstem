@@ -1,0 +1,9 @@
+short-clusters: support clustered short flags and attached values
+Implements the `short-clusters` item (#27).
+
+- A short argument is read letter by letter: `-ab` sets both flags, `-cba` sets three.
+- A value option inside a cluster takes the rest of the argument as its value (`-oout.txt`, `-oab` -> `ab`, flags in the rest are not set), or the next argument when the cluster ends (`-vo file`).
+- An unknown letter raises `unknown option: -x`; a value option last with nothing after it raises `option -o needs a value`.
+- Single-letter options, long options and `-` behave as before.
+
+`python check.py short-clusters` -> tests pass, bounties/short-clusters 8 tests OK, PASS.
