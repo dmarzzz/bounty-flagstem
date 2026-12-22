@@ -1,0 +1,10 @@
+repeat-options: multiple=True collects repeated option values and counts flags
+Implements the `repeat-options` item (#29).
+
+- `Option`/`add_option` accept `multiple=False`. With `multiple=True`, a value option collects every occurrence into a list in order; a flag counts occurrences as an int (0 when absent).
+- Not given: value option is a fresh `[]` per parse; flag is `0` (not bool).
+- `multiple` with a `default` raises `OptionError`.
+- Usage shows the dots: `-I, --include INCLUDE ...`, `-v, --verbose ...`.
+- The setting is kept on the option (`option.multiple` is True/False).
+
+`python check.py repeat-options` -> tests pass, bounties/repeat-options 9 tests OK, PASS.

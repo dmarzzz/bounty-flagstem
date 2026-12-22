@@ -5,10 +5,13 @@ class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
 
+import os
+
+
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", env=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
@@ -18,6 +21,7 @@ class Option:
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.env = env
 
     @property
     def key(self):
@@ -41,9 +45,10 @@ class Option:
 class Parser:
     """A set of options, and the code that reads a command line against them."""
 
-    def __init__(self, prog, description=""):
+    def __init__(self, prog, description="", environ=None):
         self.prog = prog
         self.description = description
+        self.environ = environ
         self.options = []
 
     def add_option(self, name, short=None, **settings):
@@ -71,7 +76,27 @@ class Parser:
 
     def defaults(self):
         """The value of every option before the command line is read."""
-        return {option.key: option.default for option in self.options}
+        values = {option.key: option.default for option in self.options}
+        environ = os.environ if self.environ is None else self.environ
+        for option in self.options:
+            if not option.env:
+                continue
+            text = environ.get(option.env)
+            if text is None or text == "":
+                continue
+            if option.value:
+                values[option.key] = text
+            else:
+                word = text.strip().lower()
+                if word in ("1", "true", "yes", "on"):
+                    values[option.key] = True
+                elif word in ("0", "false", "no", "off"):
+                    values[option.key] = False
+                else:
+                    raise OptionError(
+                        "environment variable %s: invalid value %r" % (option.env, text)
+                    )
+        return values
 
     def store(self, values, option, value):
         values[option.key] = value
@@ -127,5 +152,8 @@ class Parser:
             width = max(len(option.spelling()) for option in self.options)
             lines += ["", "options:"]
             for option in self.options:
-                lines.append(("  %-*s  %s" % (width, option.spelling(), option.help)).rstrip())
+                text = option.help
+                if option.env:
+                    text = (text + " " if text else "") + "[env: %s]" % option.env
+                lines.append(("  %-*s  %s" % (width, option.spelling(), text)).rstrip())
         return "\n".join(lines) + "\n"
