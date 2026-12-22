@@ -34,7 +34,7 @@ class Option:
     def metavar(self):
         """The placeholder for the value in usage text."""
         if self.choices is not None:
-            return "{%s}" % ",".join(self.choices)
+            return "{%s}" % ",".join(map(str, self.choices))
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -85,7 +85,7 @@ class Parser:
     def store(self, values, option, value):
         if option.choices is not None and value not in option.choices:
             raise OptionError("option --%s: invalid choice %r (choose from %s)" % (
-                option.name, value, ", ".join(option.choices)))
+                option.name, value, ", ".join(map(str, option.choices))))
         values[option.key] = value
 
     def parse(self, argv):
