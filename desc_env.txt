@@ -1,0 +1,11 @@
+env-defaults: read defaults from environment variables
+Implements the `env-defaults` item (#32).
+
+- `Option`/`add_option` accept `env=NAME`; `Parser(prog, description, environ=dict)` reads the mapping (defaults to `os.environ` at parse time).
+- When the option is absent from the command line and the variable is set and non-empty, a value option takes the variable's text; a flag reads `1/true/yes/on` and `0/false/no/off` (case-insensitive, surrounding whitespace trimmed).
+- An empty or unset variable falls back to `default`. An unrecognised flag word raises `OptionError: environment variable NAME: invalid value 'TEXT'`.
+- The command line wins over the variable.
+- Usage shows the variable at the end of the help: `-o, --output OUTPUT  where to write [env: TOOL_OUTPUT]` and `-c, --color          [env: TOOL_COLOR]`.
+- Options without `env` never read the environment.
+
+`python check.py env-defaults` -> tests pass, bounties/env-defaults 9 tests OK, PASS.
