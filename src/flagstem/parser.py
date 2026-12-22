@@ -18,8 +18,15 @@ class Option:
         if choices is not None:
             if not value:
                 raise OptionError("choices are only for value options: --%s" % (name,))
+        if isinstance(choices, str):
+         raise OptionError("choices must be a sequence of strings")
+        try:
             choices = tuple(choices)
-            if not choices:
+        except TypeError:
+            raise OptionError("choices must be a sequence of strings") from None
+        if any(not isinstance(c, str) for c in choices):
+            raise OptionError("choices must be strings")
+        if not choices:
                 raise OptionError("choices must not be empty: --%s" % (name,))
         self.name = name
         self.short = short
