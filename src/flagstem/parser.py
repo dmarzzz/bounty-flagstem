@@ -1,8 +1,37 @@
 """Read command-line options: flags, options that take a value, and the arguments left over."""
 
 
+def _edit_distance(a, b):
+    dp = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, dp[0] = dp[0], i
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            prev, dp[j] = dp[j], min(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+    return dp[-1]
+
+
+def closest(word, names):
+    best_name = None
+    best_dist = None
+    for cand in names:
+        limit = min(len(word), len(cand))
+        if limit <= 1:
+            continue
+        dist = _edit_distance(word, cand)
+        if dist < limit and dist <= max(2, len(cand) // 2):
+            if best_dist is None or dist < best_dist:
+                best_dist = dist
+                best_name = cand
+    return best_name
+
+
 class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
+
+    def __init__(self, message, suggestion=None):
+        super().__init__(message)
+        self.suggestion = suggestion
 
 
 class Option:
@@ -61,6 +90,10 @@ class Parser:
         for option in self.options:
             if option.name == name:
                 return option
+        match = closest(name, [option.name for option in self.options])
+        if match is not None:
+            sug = "--" + match
+            raise OptionError("unknown option: --%s (did you mean %s?)" % (name, sug), suggestion=sug)
         raise OptionError("unknown option: --%s" % name)
 
     def find_short(self, letter):

@@ -1,13 +1,3 @@
-"""flagstem: read command-line options. No dependencies."""
-from .parser import (
-    Option,
-    OptionError,
-    Parser,
-)
+from .parser import Option, OptionError, Parser, closest
 
-__all__ = [
-    "Option",
-    "OptionError",
-    "Parser",
-]
-__version__ = "0.1.0"
+__all__ = ["Option", "OptionError", "Parser", "closest"]
