@@ -1,0 +1,8 @@
+near-miss: suggest the closest long option name
+Implements the `near-miss` item (#31).
+
+- New `closest(text, names)`: edit distance; a name qualifies when its distance is smaller than its own length; the first of equally near names wins; returns None when nothing is near.
+- An unknown long option raises `OptionError: unknown option: --colour (did you mean --color?)` with `.suggestion == "--color"` (None when nothing is near, and None for every other OptionError).
+- `OptionError` keeps its single-message behaviour; non-long errors have no suggestion.
+
+`python check.py near-miss` -> tests pass, bounties/near-miss 9 tests OK, PASS.
