@@ -1,0 +1,10 @@
+negatable-flags: support --[no-]flag options and collision checks
+Implements the `negatable-flags` item (#30).
+
+- `Option`/`add_option` accept `negatable=False`. A negatable flag accepts `--no-NAME` (sets False) and `--NAME` / short form (sets True); last one wins; a default of True can be turned off.
+- Usage shows `--[no-]color` (`-c, --[no-]color`) and `--[no-]cache`.
+- `--no-NAME=1` and `--NAME=1` on a flag raise `OptionError`.
+- Collisions are refused: a later `no-color` option, a later negatable option whose `no-` form names an existing option, and negatable options starting with `no-`.
+- Not for value options (`negatable` + `value=True` raises); non-negatable `--no-wrap` and `--no-verbose` behave as before.
+
+`python check.py negatable-flags` -> tests pass, bounties/negatable-flags 9 tests OK, PASS.
