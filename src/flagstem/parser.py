@@ -6,13 +6,30 @@ class OptionError(Exception):
 
 
 class Option:
-    """One option. A flag is on or off; a value option takes one argument."""
+    """One option. A flag is on or off; a value option takes one argument.
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    ``choices`` is either ``None`` or a sequence of strings. It is stored as
+    ``option.choices``, a tuple. A string is not accepted as a sequence of
+    choices: it would be treated as a single choice, not split on commas.
+    Choices are only meaningful for value options; an empty sequence is not
+    allowed. The default is not checked against the choices.
+    """
+
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
+        if not value and choices is not None:
+            raise OptionError("option --%s is a flag: no choices" % name)
+        if value and choices is not None:
+            if isinstance(choices, str):
+                raise OptionError("option --%s: choices must be a sequence of strings" % name)
+            if len(choices) == 0:
+                raise OptionError("option --%s has no choices" % name)
+            self.choices = tuple(choices)
+        else:
+            self.choices = None
         self.name = name
         self.short = short
         self.value = value
@@ -26,6 +43,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{" + ",".join(self.choices) + "}"
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -35,6 +54,15 @@ class Option:
             text = "-%s, %s" % (self.short, text)
         if self.value:
             text += " " + self.metavar()
+        return text
+
+    def validate(self, text):
+        """Return `text` if it is one of the choices, otherwise raise OptionError."""
+        if self.choices is not None and text not in self.choices:
+            raise OptionError(
+                "option --%s: invalid choice %r (choose from %s)"
+                % (self.name, text, ", ".join(self.choices))
+            )
         return text
 
 
@@ -103,7 +131,7 @@ class Parser:
                     if not args:
                         raise OptionError("option --%s needs a value" % option.name)
                     text = args.pop(0)
-                self.store(values, option, text)
+                self.store(values, option, option.validate(text))
             elif arg.startswith("-") and len(arg) > 1:
                 if len(arg) > 2:
                     raise OptionError("unknown option: %s" % arg)
@@ -113,7 +141,8 @@ class Parser:
                     continue
                 if not args:
                     raise OptionError("option -%s needs a value" % option.short)
-                self.store(values, option, args.pop(0))
+                text = args.pop(0)
+                self.store(values, option, option.validate(text))
             else:
                 rest.append(arg)
         return values, rest
