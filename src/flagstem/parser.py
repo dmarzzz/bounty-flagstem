@@ -16,9 +16,16 @@ class Option:
         if choices is not None:
             if not value:
                 raise OptionError("choices require an option that takes a value")
-            choices = tuple(choices)
+            if isinstance(choices, (str, bytes, bytearray)):
+                raise OptionError("choices must be an iterable of strings, not str, bytes, or bytearray")
+            try:
+                choices = tuple(choices)
+            except TypeError:
+                raise OptionError("choices must be an iterable of strings") from None
             if not choices:
                 raise OptionError("choices must not be empty")
+            if any(not isinstance(choice, str) for choice in choices):
+                raise OptionError("choices must contain only strings")
         self.name = name
         self.short = short
         self.value = value
