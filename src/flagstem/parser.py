@@ -4,6 +4,28 @@
 class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
+    suggestion = None
+
+
+def _distance(first, second):
+    """The number of single-character edits that turn `first` into `second`."""
+    row = list(range(len(second) + 1))
+    for i, a in enumerate(first, 1):
+        previous, row = row, [i]
+        for j, b in enumerate(second, 1):
+            row.append(min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a != b)))
+    return row[-1]
+
+
+def closest(name, names):
+    """The first of the `names` nearest to `name`, or None if none is close."""
+    best, limit = None, min(3, len(name))
+    for other in names:
+        distance = _distance(name, other)
+        if distance < limit:
+            best, limit = other, distance
+    return best
+
 
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
@@ -61,7 +83,11 @@ class Parser:
         for option in self.options:
             if option.name == name:
                 return option
-        raise OptionError("unknown option: --%s" % name)
+        near = closest(name, [option.name for option in self.options])
+        hint = "" if near is None else " (did you mean --%s?)" % near
+        error = OptionError("unknown option: --%s%s" % (name, hint))
+        error.suggestion = None if near is None else "--" + near
+        raise error
 
     def find_short(self, letter):
         for option in self.options:
