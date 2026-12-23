@@ -16,9 +16,16 @@ class Option:
         if choices is not None:
             if not value:
                 raise OptionError("choices are only valid for value options: --%s" % name)
-            choices = tuple(choices)
+            if isinstance(choices, (str, bytes)):
+                raise OptionError("choices must be a sequence of strings: --%s" % name)
+            try:
+                choices = tuple(choices)
+            except TypeError:
+                raise OptionError("choices must be a sequence of strings: --%s" % name) from None
             if not choices:
                 raise OptionError("choices cannot be empty: --%s" % name)
+            if any(not isinstance(choice, str) for choice in choices):
+                raise OptionError("choices must contain only strings: --%s" % name)
         self.name = name
         self.short = short
         self.value = value
