@@ -8,7 +8,7 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
@@ -18,6 +18,19 @@ class Option:
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.choices = None
+        if choices is not None:
+            if not value:
+                raise OptionError("choices are not allowed for a flag: --%s" % name)
+            if isinstance(choices, (str, bytes)):
+                raise OptionError("choices must be a sequence of strings: --%s" % name)
+            try:
+                choices = tuple(choices)
+            except TypeError:
+                raise OptionError("choices must be a sequence of strings: --%s" % name)
+            if not choices:
+                raise OptionError("choices must not be empty: --%s" % name)
+            self.choices = choices
 
     @property
     def key(self):
@@ -26,6 +39,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{%s}" % ",".join(str(choice) for choice in self.choices)
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -74,6 +89,11 @@ class Parser:
         return {option.key: option.default for option in self.options}
 
     def store(self, values, option, value):
+        if option.choices is not None and value not in option.choices:
+            raise OptionError(
+                "option --%s: invalid choice %r (choose from %s)"
+                % (option.name, value, ", ".join(str(choice) for choice in option.choices))
+            )
         values[option.key] = value
 
     def parse(self, argv):
