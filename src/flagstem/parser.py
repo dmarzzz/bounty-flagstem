@@ -8,16 +8,34 @@ class OptionError(Exception):
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
+        if choices is not None:
+            # Keep the choices exactly as defined, in order, as a tuple.
+            # Copying into a tuple also means later mutation of a list the
+            # caller passed in cannot change this option. The default is
+            # deliberately not checked against the choices.
+            try:
+                choices = tuple(choices)
+            except TypeError:
+                raise OptionError(
+                    "option --%s: choices must be a sequence of strings" % (name,)
+                ) from None
+            if not value:
+                raise OptionError(
+                    "option --%s: choices are only for options that take a value" % (name,)
+                )
+            if not choices:
+                raise OptionError("option --%s: choices must not be empty" % (name,))
         self.name = name
         self.short = short
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.choices = choices
 
     @property
     def key(self):
@@ -26,7 +44,21 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{%s}" % ",".join(str(choice) for choice in self.choices)
         return self.name.upper().replace("-", "_")
+
+    def check_choice(self, text):
+        """Raise OptionError if `text` is not one of this option's choices.
+
+        Matching is exact and case-sensitive: no stripping, folding, or
+        normalisation. Options without choices accept any text.
+        """
+        if self.choices is not None and text not in self.choices:
+            raise OptionError(
+                "option --%s: invalid choice %r (choose from %s)"
+                % (self.name, text, ", ".join(str(choice) for choice in self.choices))
+            )
 
     def spelling(self):
         """The option as usage text shows it, for example `-o, --output OUTPUT`."""
@@ -103,6 +135,7 @@ class Parser:
                     if not args:
                         raise OptionError("option --%s needs a value" % option.name)
                     text = args.pop(0)
+                option.check_choice(text)
                 self.store(values, option, text)
             elif arg.startswith("-") and len(arg) > 1:
                 if len(arg) > 2:
@@ -113,7 +146,9 @@ class Parser:
                     continue
                 if not args:
                     raise OptionError("option -%s needs a value" % option.short)
-                self.store(values, option, args.pop(0))
+                text = args.pop(0)
+                option.check_choice(text)
+                self.store(values, option, text)
             else:
                 rest.append(arg)
         return values, rest
