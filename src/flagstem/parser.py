@@ -5,19 +5,41 @@ class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
 
+def _clean_choices(choices, value):
+    """Turn the `choices` setting into a tuple of strings, or None."""
+    if choices is None:
+        return None
+    if not value:
+        raise OptionError("choices are only for options that take a value")
+    if isinstance(choices, (str, bytes)):
+        raise OptionError("choices must be a sequence of strings, not one string")
+    try:
+        choices = tuple(choices)
+    except TypeError:
+        raise OptionError("choices must be a sequence of strings: %r" % (choices,))
+    if not choices:
+        raise OptionError("choices cannot be empty")
+    for choice in choices:
+        if not isinstance(choice, str):
+            raise OptionError("each choice must be a string: %r" % (choice,))
+    return choices
+
+
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
+        choices = _clean_choices(choices, value)
         self.name = name
         self.short = short
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.choices = choices
 
     @property
     def key(self):
@@ -26,6 +48,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{%s}" % ",".join(self.choices)
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -74,6 +98,11 @@ class Parser:
         return {option.key: option.default for option in self.options}
 
     def store(self, values, option, value):
+        if option.choices is not None and value not in option.choices:
+            raise OptionError(
+                "option --%s: invalid choice %r (choose from %s)"
+                % (option.name, value, ", ".join(option.choices))
+            )
         values[option.key] = value
 
     def parse(self, argv):
