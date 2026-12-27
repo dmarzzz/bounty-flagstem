@@ -5,6 +5,26 @@ class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
 
+def _clean_choices(choices, value):
+    """Turn the `choices` setting into a tuple of strings, or None."""
+    if choices is None:
+        return None
+    if not value:
+        raise OptionError("choices are only for options that take a value")
+    if isinstance(choices, (str, bytes)):
+        raise OptionError("choices must be a sequence of strings, not one string")
+    try:
+        choices = tuple(choices)
+    except TypeError:
+        raise OptionError("choices must be a sequence of strings: %r" % (choices,))
+    if not choices:
+        raise OptionError("choices cannot be empty")
+    for choice in choices:
+        if not isinstance(choice, str):
+            raise OptionError("each choice must be a string: %r" % (choice,))
+    return choices
+
+
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
@@ -13,12 +33,7 @@ class Option:
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
             raise OptionError("invalid short name: %r" % (short,))
-        if choices is not None:
-            if not value:
-                raise OptionError("choices are for value options: --%s" % (name,))
-            choices = tuple(choices)
-            if not choices:
-                raise OptionError("empty choices for option: --%s" % (name,))
+        choices = _clean_choices(choices, value)
         self.name = name
         self.short = short
         self.value = value
