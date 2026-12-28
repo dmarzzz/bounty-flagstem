@@ -5,10 +5,27 @@ class OptionError(Exception):
     """An option that cannot be defined, or a command line that cannot be read."""
 
 
+def _freeze_choices(name, takes_value, choices):
+    if choices is None:
+        return None
+    if not takes_value:
+        raise OptionError(f"option --{name} takes no value")
+    message = f"option --{name}: expected a nonempty sequence of strings"
+    if isinstance(choices, (str, bytes)):
+        raise OptionError(message)
+    try:
+        frozen = tuple(choices)
+    except TypeError as exc:
+        raise OptionError(message) from exc
+    if not frozen or any(not isinstance(item, str) for item in frozen):
+        raise OptionError(message)
+    return frozen
+
+
 class Option:
     """One option. A flag is on or off; a value option takes one argument."""
 
-    def __init__(self, name, short=None, value=False, default=None, help=""):
+    def __init__(self, name, short=None, value=False, default=None, help="", choices=None):
         if not name or name.startswith("-") or any(char in name for char in "= \t"):
             raise OptionError("invalid option name: %r" % (name,))
         if short is not None and (len(short) != 1 or short in "-= "):
@@ -18,6 +35,7 @@ class Option:
         self.value = value
         self.default = default if value else bool(default)
         self.help = help
+        self.choices = _freeze_choices(name, value, choices)
 
     @property
     def key(self):
@@ -26,6 +44,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{" + ",".join(self.choices) + "}"
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -74,6 +94,12 @@ class Parser:
         return {option.key: option.default for option in self.options}
 
     def store(self, values, option, value):
+        allowed = option.choices
+        if allowed is not None and value not in allowed:
+            raise OptionError(
+                f"option --{option.name}: invalid choice {value!r} "
+                f"(choose from {', '.join(allowed)})"
+            )
         values[option.key] = value
 
     def parse(self, argv):
