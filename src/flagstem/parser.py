@@ -33,6 +33,8 @@ class Option:
 
     def metavar(self):
         """The placeholder for the value in usage text."""
+        if self.choices is not None:
+            return "{" + ",".join(self.choices) + "}"
         return self.name.upper().replace("-", "_")
 
     def spelling(self):
@@ -41,10 +43,7 @@ class Option:
         if self.short:
             text = "-%s, %s" % (self.short, text)
         if self.value:
-            if self.choices is not None:
-                text += " {" + ",".join(self.choices) + "}"
-            else:
-                text += " " + self.metavar()
+            text += " " + self.metavar()
         return text
 
 
