@@ -122,6 +122,30 @@ class Parsing(unittest.TestCase):
         self.assertEqual(argv, ["-v", "x"])
 
 
+class Types(unittest.TestCase):
+    def test_values_are_converted(self):
+        parser = Parser("tool")
+        parser.add_option("count", "c", value=True, type=int)
+        for argv in (["--count", "3"], ["--count=3"], ["-c", "3"]):
+            self.assertEqual(parser.parse(argv)[0]["count"], 3)
+
+    def test_bad_value_reports_the_long_name(self):
+        parser = Parser("tool")
+        parser.add_option("count", "c", value=True, type=int)
+        with self.assertRaises(OptionError) as caught:
+            parser.parse(["-c", "x"])
+        self.assertEqual(str(caught.exception), "option --count: invalid value 'x'")
+
+    def test_default_is_not_converted(self):
+        parser = Parser("tool")
+        parser.add_option("count", value=True, default="1", type=int)
+        self.assertEqual(parser.parse([])[0]["count"], "1")
+
+    def test_not_for_flags(self):
+        with self.assertRaises(OptionError):
+            Option("force", type=int)
+
+
 class Usage(unittest.TestCase):
     def test_usage_text(self):
         self.assertEqual(make().usage(), (
